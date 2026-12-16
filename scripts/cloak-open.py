@@ -92,14 +92,19 @@ def main():
     a = p.parse_args()
 
     headless = not a.no_headless
+    # 铁律 2/6：可见窗口默认常驻，避免 main() 返回后进程退出把窗口闪关
+    wait = a.wait
+    if not headless and wait == 0:
+        wait = 3600 * 24
+        print("[cloak-open] visible window stays open (kill pid to close)", flush=True)
     handle = None
     try:
-        handle = via_playwright(a.url, a.proxy, a.wait, headless)
+        handle = via_playwright(a.url, a.proxy, wait, headless)
     except Exception as e:
         print(f"[cloak-open] playwright branch failed ({type(e).__name__}: {e}); falling back to CDP", flush=True)
         handle = None
     if handle is None:
-        via_cdp(a.url, a.proxy, a.wait, headless)
+        via_cdp(a.url, a.proxy, wait, headless)
 
 
 if __name__ == "__main__":

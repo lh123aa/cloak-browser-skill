@@ -74,15 +74,17 @@ def ws_recv_msg(s):
 
 
 def _frame(s, opcode, payload):
+    # client -> server frames MUST carry the mask bit (0x80); Chrome closes the socket otherwise
     header = bytearray([0x80 | opcode])
     n = len(payload)
+    maskbit = 0x80 if opcode not in (0x8, 0x9) else 0
     if n < 126:
-        header.append(n)
+        header.append(maskbit | n)
     elif n < 65536:
-        header.append(126); header += struct.pack(">H", n)
+        header.append(maskbit | 126); header += struct.pack(">H", n)
     else:
-        header.append(127); header += struct.pack(">Q", n)
-    if opcode not in (0x8, 0x9):
+        header.append(maskbit | 127); header += struct.pack(">Q", n)
+    if maskbit:
         mask = os.urandom(4)
         header += mask
         payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
@@ -125,7 +127,6 @@ def main():
     if a.port is not None:
         port = int(a.port)
     else:
-        import os
         pf = a.port_file or os.path.expanduser("~/.cloak-x-port.txt")
         try:
             port = int(open(pf).read().strip())
@@ -152,8 +153,20 @@ def main():
             chosen = p
             break
     chosen = chosen or (pages[0] if pages else None)
+    # Target.getTargets has no webSocketDebuggerUrl; map targetId -> page ws via /json/list
+    if chosen and not chosen.get("webSocketDebuggerUrl"):
+        try:
+            lst = json.loads(urllib.request.urlopen(
+                "http://127.0.0.1:%d/json/list" % port, timeout=5).read().decode())
+            for item in lst:
+                if item.get("id") == chosen.get("targetId"):
+                    chosen["webSocketDebuggerUrl"] = item.get("webSocketDebuggerUrl")
+                    break
+        except Exception:
+            pass
 
-    cookies = cdp_call(s, 2, "Network.getAllCookies")["cookies"]
+    # Storage.getCookies works on the browser-level target (Network.* is page-only)
+    cookies = cdp_call(s, 2, "Storage.getCookies").get("cookies", [])
     with open(a.cookies, "w") as f:
         json.dump(cookies, f, indent=2)
 

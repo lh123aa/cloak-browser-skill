@@ -67,7 +67,7 @@ AI 需要"操作浏览器"时，**一律走本 skill**，不调系统默认浏�
 | 本 skill 脚本 | `~/.agents/skills/cloak-browser/scripts/` | 5 个 .py，封装上面 |
 | ⚠️ DSH Job Object | — | run_code 的 node 在 kill-on-close Job 内，任何**进程树后代**（detached/Start-Process 都不行）随 node 退出被杀。chrome 要存活必须**脱离进程树** → 用 §3.4 `cloak-launch-detached.py`（Windows 计划任务启动，Task Scheduler 持有） |
 
-## 3. 三个脚本
+## 3. 脚本（共 5 个）
 
 > 统一用 `<PATH_TO_VENV>\Scripts\python.exe` 执行（下文简称 `$PY`）。若脚本报 `cloakbrowser 模块找不到`，先设 `$env:PYTHONPATH='%USERPROFILE%\.cloak-py'`。
 > 只要解释器里装了 playwright（并在 `PYTHONPATH` 加上 cloakbrowser 模块目录）即可跑脚本；旧路径的坑不必再踩。
@@ -136,7 +136,7 @@ python .../cloak-launch-detached.py --close
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
-| `ModuleNotFoundError: playwright` | 用了旧的 dsh python | 改用 `销售系统v2\.venv\Scripts\python.exe`（见 §2、§3） |
+| `ModuleNotFoundError: playwright` | 用了旧的 python 环境 | 改用带 playwright 的 `$PY`（见 §2、§3） |
 | `cloakbrowser 模块找不到` | 模块未装（不影响本机脚本） | 脚本已回退 chrome.exe，无需安装；要装再 `python -m cloakbrowser install` |
 | `chrome 二进制找不到` | 缓存被清 | 同上 |
 | CDP 端口读不到 | 浏览器启动慢 | 脚本有 15s 轮询；若仍无，加 `--no-headless` 看窗口 |

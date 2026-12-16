@@ -41,11 +41,17 @@ def run_ps(script, timeout=60):
                           capture_output=True, text=True, timeout=timeout)
 
 
-def close_previous():
-    """杀上一个 cloak-x-profile 的 chrome 进程。"""
+def profile_key(profile):
+    """用 profile 目录名作为进程匹配关键字（不再写死 cloak-x-profile）。"""
+    return os.path.basename(os.path.normpath(profile))
+
+
+def close_previous(profile):
+    """只杀同一个 profile 的旧 chrome 进程。"""
+    key = profile_key(profile)
     ps = (
         "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" "
-        "| Where-Object { $_.CommandLine -like '*cloak-x-profile*' } "
+        "| Where-Object { $_.CommandLine -like '*" + key + "*' } "
         "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
     run_ps(ps, timeout=25)
 
@@ -84,8 +90,9 @@ def register_schtasks(chrome, url, profile, port):
     ts = datetime.datetime.now().strftime("%H%M%S")
     task_name = "CloakXLaunch_" + ts
 
-    # 构建 chrome 启动参数
-    args = "--remote-debugging-port=" + str(port) + " --no-first-run --no-default-browser-check"
+    # 构建 chrome 启动参数（§0.0 铁律 6：每次打开都必须最大化）
+    args = ("--remote-debugging-port=" + str(port) +
+            " --no-first-run --no-default-browser-check --start-maximized")
     args += " --user-data-dir=" + DQ + profile + DQ
     args += " " + DQ + url + DQ
 
@@ -131,11 +138,12 @@ def wait_cdp(port, deadline=25):
     return None, None
 
 
-def get_main_chrome_pid():
-    """取 cloak-x-profile 的主 chrome PID（无 --type= 参数的进程）。"""
+def get_main_chrome_pid(profile):
+    """取该 profile 的主 chrome PID（无 --type= 参数的进程）。"""
+    key = profile_key(profile)
     ps = (
         "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" "
-        "| Where-Object { $_.CommandLine -like '*cloak-x-profile*' -and "
+        "| Where-Object { $_.CommandLine -like '*" + key + "*' -and "
         "  (-not ($_.CommandLine -match '--type=')) } "
         "| Select-Object -First 1 -ExpandProperty ProcessId")
     r = run_ps(ps, timeout=25)
@@ -153,12 +161,12 @@ def main():
     a = ap.parse_args()
 
     if a.close:
-        close_previous()
-        print("[cloak-launch-detached] 已关闭 cloak-x chrome")
+        close_previous(a.profile)
+        print("[cloak-launch-detached] 已关闭 %s 的 chrome" % profile_key(a.profile))
         return
 
     if not a.no_kill_prev:
-        close_previous()
+        close_previous(a.profile)
     time.sleep(0.8)
 
     chrome = find_chrome()
@@ -179,7 +187,7 @@ def main():
             f.write(str(a.port))
         with open(ENDPOINT_FILE, "w") as f:
             f.write(endpoint)
-        pid = get_main_chrome_pid()
+        pid = get_main_chrome_pid(a.profile)
         if pid:
             with open(PID_FILE, "w") as f:
                 f.write(pid)

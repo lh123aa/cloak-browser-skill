@@ -30,7 +30,7 @@ def main():
         sys.exit("[cloak-fill] binary missing: " + CHROME_BIN)
 
     args = [CHROME_BIN, "--remote-debugging-port=0", "--no-first-run",
-            "--no-default-browser-check"]
+            "--no-default-browser-check", "--start-maximized"]
     if a.user_data_dir:
         os.makedirs(a.user_data_dir, exist_ok=True)
         args += [f"--user-data-dir={a.user_data_dir}"]
